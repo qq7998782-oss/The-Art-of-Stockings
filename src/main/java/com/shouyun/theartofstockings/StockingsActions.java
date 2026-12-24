@@ -15,6 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -80,6 +81,9 @@ public final class StockingsActions {
     }
     private static void returnItem(Player player, ItemStack stack) {
         player.getInventory().placeItemBackInInventory(stack);
+    }
+    public static void removeWhileTargetingBlock(PlayerInteractEvent.RightClickBlock event) {
+        // Disabled: do not intercept shift-right-click on blocks to remove stockings.
     }
     public static void cancel(Player player) {
         if (ACTIONS.remove(player.getUUID()) != null) {
