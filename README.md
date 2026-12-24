@@ -1,4 +1,4 @@
-# The Art of Stockings · 丝袜艺术 
+# The Art of Stockings · 丝袜艺术
 
 **0.11.0** · Minecraft Java **1.21.1** · NeoForge **21.1.265+** · Java **21** · MIT
 
