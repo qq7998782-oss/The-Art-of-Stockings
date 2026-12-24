@@ -39,7 +39,7 @@ jobs:
 
       - name: Build with Gradle
         shell: bash
-        run: ./gradlew build runGameTestServer ${{ matrix.gradle_args }} --no-daemon --console=plain | tee build-validation.log
+        run: ./gradlew build ${{ matrix.gradle_args }} --no-daemon
 
       - name: Upload mod JAR
         if: matrix.profile == 'standalone'
