@@ -1,6 +1,7 @@
 package com.shouyun.theartofstockings;
 
-import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -8,7 +9,6 @@ import net.minecraft.world.item.component.DyedItemColor;
 import net.minecraft.core.component.DataComponents;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.minecraft.core.registries.Registries;
@@ -27,6 +27,7 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 public final class TheArtofStockings {
     public static final String MODID = "theartofstockings";
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MODID);
+    public static final DeferredRegister<CreativeModeTab> CREATIVE_TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
     public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, MODID);
     public static final Supplier<AttachmentType<ItemStack>> WORN_STOCKINGS = ATTACHMENTS.register("worn_stockings",
             () -> AttachmentType.builder(() -> ItemStack.EMPTY).serialize(ItemStack.OPTIONAL_CODEC, stack -> !stack.isEmpty())
@@ -52,6 +53,33 @@ public final class TheArtofStockings {
     public static final DeferredItem<PaletteItem> PALETTE = ITEMS.register("palette", () -> new PaletteItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<FootbathWaterItem> FOOTBATH_WATER = ITEMS.register("footbath_water",
             () -> new FootbathWaterItem(new Item.Properties().stacksTo(1)));
+
+    public static final Supplier<CreativeModeTab> STOCKINGS_TAB = CREATIVE_TABS.register("stockings_tab",
+            () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.theartofstockings.main"))
+                    .icon(() -> new ItemStack(STOCKINGS.get()))
+                    .displayItems((params, output) -> {
+                        output.accept(STOCKINGS);
+                        output.accept(PALETTE);
+                        output.accept(FOOTBATH_WATER);
+                        output.accept(GRADIENT);
+                        output.accept(PANTYHOSE);
+                        output.accept(FISHNET);
+                        output.accept(GLOW);
+                        output.accept(STRIPED);
+                        output.accept(CAT_PAW);
+                        output.accept(MATTE);
+                        output.accept(FOX);
+                        output.accept(CUSTOM);
+                        output.accept(BODYSTOCKING);
+                        for (DyeColor color : DyeColor.values()) {
+                            ItemStack stack = STOCKINGS.toStack();
+                            stack.set(DataComponents.DYED_COLOR, new DyedItemColor(color.getTextureDiffuseColor(), true));
+                            output.accept(stack);
+                        }
+                    })
+                    .build());
+
     public static final DeferredRegister<DataComponentType<?>> COMPONENTS = DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, MODID);
     public static final Supplier<DataComponentType<Integer>> SECONDARY_COLOR = COMPONENTS.register("secondary_color",
             () -> DataComponentType.<Integer>builder().persistent(Codec.intRange(0, 0xFFFFFF)).networkSynchronized(ByteBufCodecs.INT).build());
@@ -74,6 +102,7 @@ public final class TheArtofStockings {
     }
     public TheArtofStockings(IEventBus bus) {
         ITEMS.register(bus);
+        CREATIVE_TABS.register(bus);
         ATTACHMENTS.register(bus);
         COMPONENTS.register(bus);
         RECIPES.register(bus);
@@ -81,7 +110,6 @@ public final class TheArtofStockings {
         Charm.register(bus);
         Excitement.register(bus);
         bus.addListener(StockingsNetwork::register);
-        bus.addListener(this::creativeItems);
         if (net.neoforged.fml.ModList.get().isLoaded("curios")) {
             bus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) ->
                     event.enqueueWork(com.shouyun.theartofstockings.compat.CuriosStockings::register));
@@ -89,21 +117,6 @@ public final class TheArtofStockings {
         if (net.neoforged.fml.ModList.get().isLoaded("accessories")) {
             bus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) ->
                     event.enqueueWork(com.shouyun.theartofstockings.compat.AccessoriesStockings::register));
-        }
-    }
-    private void creativeItems(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
-            event.accept(STOCKINGS);
-            event.accept(PALETTE);
-            event.accept(FOOTBATH_WATER);
-            event.accept(GRADIENT); event.accept(PANTYHOSE); event.accept(FISHNET); event.accept(GLOW);
-            event.accept(STRIPED); event.accept(CAT_PAW); event.accept(MATTE); event.accept(FOX); event.accept(CUSTOM);
-            event.accept(BODYSTOCKING);
-            for (DyeColor color : DyeColor.values()) {
-                ItemStack stack = STOCKINGS.toStack();
-                stack.set(DataComponents.DYED_COLOR, new DyedItemColor(color.getTextureDiffuseColor(), true));
-                event.accept(stack);
-            }
         }
     }
 }
