@@ -55,11 +55,7 @@ public final class StockingsItem extends Item implements Equipable {
     }
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-        if (!level.isClientSide) {
-            if (player.isShiftKeyDown()) StockingsActions.openSelector(player, hand, true);
-            else StockingsActions.startEquip(player, hand);
-        }
-        return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide);
+        return InteractionResultHolder.pass(player.getItemInHand(hand));
     }
     @Override
     public Component getName(ItemStack stack) {
@@ -73,7 +69,6 @@ public final class StockingsItem extends Item implements Equipable {
         if (stack.has(TheArtofStockings.STINKY.get())) {
             lines.add(Component.translatable("tooltip.theartofstockings.stinky_stockings").withStyle(ChatFormatting.DARK_GREEN));
         }
-        lines.add(Component.translatable("tooltip.theartofstockings.use").withStyle(ChatFormatting.GRAY));
         lines.add(Component.translatable("tooltip.theartofstockings.stand").withStyle(ChatFormatting.GRAY));
         lines.add(Component.translatable("tooltip.theartofstockings.dye").withStyle(ChatFormatting.GRAY));
         lines.add(Component.translatable("tooltip.theartofstockings.palette").withStyle(ChatFormatting.AQUA));
@@ -85,7 +80,6 @@ public final class StockingsItem extends Item implements Equipable {
         if (style == Style.CUSTOM) lines.add(Component.translatable("tooltip.theartofstockings.custom").withStyle(ChatFormatting.AQUA));
         lines.add(Component.translatable("tooltip.theartofstockings.opacity",opacity(stack)).withStyle(ChatFormatting.GRAY));
         lines.add(Component.translatable("tooltip.theartofstockings.depth",depth(stack)).withStyle(ChatFormatting.GRAY));
-        lines.add(Component.translatable("tooltip.theartofstockings.wear_parts").withStyle(ChatFormatting.AQUA));
         if (style == Style.BODYSTOCKING) lines.add(Component.translatable("tooltip.theartofstockings.bodystocking").withStyle(ChatFormatting.GRAY));
         lines.add(Component.translatable("tooltip.theartofstockings.charm").withStyle(ChatFormatting.LIGHT_PURPLE));
         lines.add(Component.translatable("tooltip.theartofstockings.exclusive").withStyle(ChatFormatting.DARK_PURPLE));
