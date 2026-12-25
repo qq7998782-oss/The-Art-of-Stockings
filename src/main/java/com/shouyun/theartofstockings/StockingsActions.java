@@ -7,7 +7,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Unit;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -38,19 +40,50 @@ public final class StockingsActions {
     public static boolean wearing(LivingEntity entity) { return isStockings(worn(entity)); }
     public static boolean busy(Player player) { return !player.level().isClientSide && ACTIONS.containsKey(player.getUUID()); }
     public static void requestRemoval(Player player) {
-        // Right-click / shift-right-click removal disabled.
+        if (player.level().isClientSide || !player.isAlive() || player.isSpectator() || busy(player)) return;
+        StockingsWear.migrateLegacy(player);
+        if (player.isShiftKeyDown() && player.getMainHandItem().isEmpty()) {
+            if (StockingsWear.hasExtra(player)) openSelector(player, InteractionHand.MAIN_HAND, false);
+            else startRemoval(player, WearSlot.LEGS);
+        }
     }
     public static void openSelector(Player player, InteractionHand hand, boolean equip) {
-        // Shift-right-click wear/removal selector disabled.
+        if (!player.isAlive() || player.isSpectator() || busy(player) || !player.isShiftKeyDown()) return;
+        if (equip) {
+            ItemStack held = player.getItemInHand(hand);
+            if (!isStockings(held) || StockingsItem.hasBindingCurse(held)) return;
+        } else {
+            if (!player.getMainHandItem().isEmpty() || !StockingsWear.any(player)) return;
+        }
+        StockingsHistory.record(player);
+        if (player instanceof ServerPlayer server) PacketDistributor.sendToPlayer(server, new StockingsNetwork.OpenWear(hand, equip));
     }
     public static void startRemoval(Player player, WearSlot slot) {
-        // Direct removal disabled.
+        if (player.level().isClientSide || !player.isAlive() || player.isSpectator() || busy(player)
+                || !player.getMainHandItem().isEmpty()) return;
+        var pair = StockingsWear.get(player, slot);
+        if (!isStockings(pair) || StockingsItem.hasBindingCurse(pair)) return;
+        StockingsHistory.mark(pair);
+        if (slot == WearSlot.LEGS && player.hasEffect(FootOdor.EFFECT)) pair.set(TheArtofStockings.STINKY.get(), Unit.INSTANCE);
+        begin(player, false, InteractionHand.MAIN_HAND, slot, pair);
     }
     public static void startEquip(Player player, InteractionHand hand) {
-        // Direct right-click equip disabled.
+        startEquip(player, hand, WearSlot.LEGS);
     }
     public static void startEquip(Player player, InteractionHand hand, WearSlot slot) {
-        // Direct right-click equip disabled.
+        if (player.level().isClientSide || !player.isAlive() || player.isSpectator() || busy(player)) return;
+        ItemStack held = player.getItemInHand(hand);
+        if (!isStockings(held) || StockingsItem.hasBindingCurse(held)) return;
+        StockingsWear.migrateLegacy(player);
+        if (!StockingsWear.get(player, slot).isEmpty()) { message(player, "already_wearing"); return; }
+        if (StockingsItem.style(held) == StockingsItem.Style.BODYSTOCKING && slot != WearSlot.LEGS) return;
+        begin(player, true, hand, slot, held);
+    }
+    private static void begin(Player player, boolean equip, InteractionHand hand, WearSlot slot, ItemStack source) {
+        ACTIONS.put(player.getUUID(), new Action(equip, hand, slot, source, source.copy(), player.level().getGameTime(), player.level().dimension()));
+        broadcast(player, new StockingsNetwork.Animation(player.getId(), equip, source.copy(), 0, true, slot));
+        message(player, equip ? "putting_on" : "taking_off");
+        sound(player, 0.8F);
     }
     @SubscribeEvent
     public static void tick(PlayerTickEvent.Pre event) {
@@ -59,20 +92,20 @@ public final class StockingsActions {
         StockingsWear.migrateLegacy(player);
         Action action = ACTIONS.get(player.getUUID());
         if (action == null) return;
-        ItemStack actual = action.equip ? player.getItemInHand(action.hand) : StockingsWear.get(player,action.slot);
+        ItemStack actual = action.equip ? player.getItemInHand(action.hand) : StockingsWear.get(player, action.slot);
         boolean valid = player.isAlive() && !player.isSpectator() && player.level().dimension().equals(action.dimension)
                 && actual == action.source && ItemStack.matches(actual, action.snapshot)
-                && (!action.equip || StockingsWear.get(player,action.slot).isEmpty());
+                && (!action.equip || StockingsWear.get(player, action.slot).isEmpty());
         if (!valid) { cancel(player); return; }
         if (player.level().getGameTime() - action.started < DURATION) return;
         ACTIONS.remove(player.getUUID());
         if (action.equip) {
-            var equipped=actual.split(1);StockingsHistory.mark(equipped);StockingsWear.set(player,action.slot,equipped);
+            var equipped = actual.split(1); StockingsHistory.mark(equipped); StockingsWear.set(player, action.slot, equipped);
         }
         else {
-            StockingsWear.set(player,action.slot, ItemStack.EMPTY);
+            StockingsWear.set(player, action.slot, ItemStack.EMPTY);
             StockingsHistory.mark(actual);
-            if (action.slot==WearSlot.LEGS && player.hasEffect(FootOdor.EFFECT)) actual.set(TheArtofStockings.STINKY.get(), net.minecraft.util.Unit.INSTANCE);
+            if (action.slot == WearSlot.LEGS && player.hasEffect(FootOdor.EFFECT)) actual.set(TheArtofStockings.STINKY.get(), Unit.INSTANCE);
             returnItem(player, actual);
         }
         player.inventoryMenu.broadcastChanges();
@@ -82,8 +115,18 @@ public final class StockingsActions {
     private static void returnItem(Player player, ItemStack stack) {
         player.getInventory().placeItemBackInInventory(stack);
     }
+    @SubscribeEvent
     public static void removeWhileTargetingBlock(PlayerInteractEvent.RightClickBlock event) {
-        // Disabled: do not intercept shift-right-click on blocks to remove stockings.
+        Player player = event.getEntity();
+        if (event.getHand() == InteractionHand.MAIN_HAND && player.isShiftKeyDown()
+                && player.getMainHandItem().isEmpty() && StockingsWear.any(player)) {
+            if (!StockingsWear.hasExtra(player) && StockingsItem.hasBindingCurse(StockingsWear.get(player, WearSlot.LEGS))) {
+                return;
+            }
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.sidedSuccess(player.level().isClientSide));
+            if (!player.level().isClientSide) requestRemoval(player);
+        }
     }
     public static void cancel(Player player) {
         if (ACTIONS.remove(player.getUUID()) != null) {
@@ -99,7 +142,7 @@ public final class StockingsActions {
         if (event.getTarget() instanceof Player target && event.getEntity() instanceof ServerPlayer viewer) {
             Action a = ACTIONS.get(target.getUUID());
             if (a != null) PacketDistributor.sendToPlayer(viewer, new StockingsNetwork.Animation(target.getId(), a.equip,
-                    a.snapshot.copy(), (int)(target.level().getGameTime() - a.started), true,a.slot));
+                    a.snapshot.copy(), (int)(target.level().getGameTime() - a.started), true, a.slot));
         }
     }
     private static void broadcast(Player player, StockingsNetwork.Animation packet) {
