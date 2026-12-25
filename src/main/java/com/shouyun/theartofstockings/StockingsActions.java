@@ -49,12 +49,7 @@ public final class StockingsActions {
     }
     public static void openSelector(Player player, InteractionHand hand, boolean equip) {
         if (!player.isAlive() || player.isSpectator() || busy(player) || !player.isShiftKeyDown()) return;
-        if (equip) {
-            ItemStack held = player.getItemInHand(hand);
-            if (!isStockings(held) || StockingsItem.hasBindingCurse(held)) return;
-        } else {
-            if (!player.getMainHandItem().isEmpty() || !StockingsWear.any(player)) return;
-        }
+        if (equip ? !isStockings(player.getItemInHand(hand)) : !player.getMainHandItem().isEmpty() || !StockingsWear.any(player)) return;
         StockingsHistory.record(player);
         if (player instanceof ServerPlayer server) PacketDistributor.sendToPlayer(server, new StockingsNetwork.OpenWear(hand, equip));
     }
@@ -73,7 +68,7 @@ public final class StockingsActions {
     public static void startEquip(Player player, InteractionHand hand, WearSlot slot) {
         if (player.level().isClientSide || !player.isAlive() || player.isSpectator() || busy(player)) return;
         ItemStack held = player.getItemInHand(hand);
-        if (!isStockings(held) || StockingsItem.hasBindingCurse(held)) return;
+        if (!isStockings(held)) return;
         StockingsWear.migrateLegacy(player);
         if (!StockingsWear.get(player, slot).isEmpty()) { message(player, "already_wearing"); return; }
         if (StockingsItem.style(held) == StockingsItem.Style.BODYSTOCKING && slot != WearSlot.LEGS) return;
