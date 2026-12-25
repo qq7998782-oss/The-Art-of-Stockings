@@ -60,15 +60,11 @@ public final class StockingsItem extends Item implements Equipable {
     }
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-        ItemStack stack = player.getItemInHand(hand);
-        if (hasBindingCurse(stack)) {
-            return InteractionResultHolder.pass(stack);
-        }
         if (!level.isClientSide) {
             if (player.isShiftKeyDown()) StockingsActions.openSelector(player, hand, true);
             else StockingsActions.startEquip(player, hand);
         }
-        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+        return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide);
     }
     @Override
     public Component getName(ItemStack stack) {
