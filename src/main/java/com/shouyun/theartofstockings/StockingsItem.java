@@ -12,6 +12,8 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.DyedItemColor;
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.Level;
 
 /** Players use separate clothing storage; Equipable retains vanilla armor-stand interaction. */
@@ -53,9 +55,20 @@ public final class StockingsItem extends Item implements Equipable {
         int b = Math.round((top & 255) * (1-amount) + (bottom & 255) * amount);
         return 0xFF000000 | r << 16 | g << 8 | b;
     }
+    public static boolean hasBindingCurse(ItemStack stack) {
+        return EnchantmentHelper.has(stack, EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE);
+    }
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-        return InteractionResultHolder.pass(player.getItemInHand(hand));
+        ItemStack stack = player.getItemInHand(hand);
+        if (hasBindingCurse(stack)) {
+            return InteractionResultHolder.pass(stack);
+        }
+        if (!level.isClientSide) {
+            if (player.isShiftKeyDown()) StockingsActions.openSelector(player, hand, true);
+            else StockingsActions.startEquip(player, hand);
+        }
+        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
     @Override
     public Component getName(ItemStack stack) {
@@ -69,6 +82,7 @@ public final class StockingsItem extends Item implements Equipable {
         if (stack.has(TheArtofStockings.STINKY.get())) {
             lines.add(Component.translatable("tooltip.theartofstockings.stinky_stockings").withStyle(ChatFormatting.DARK_GREEN));
         }
+        lines.add(Component.translatable("tooltip.theartofstockings.use").withStyle(ChatFormatting.GRAY));
         lines.add(Component.translatable("tooltip.theartofstockings.stand").withStyle(ChatFormatting.GRAY));
         lines.add(Component.translatable("tooltip.theartofstockings.dye").withStyle(ChatFormatting.GRAY));
         lines.add(Component.translatable("tooltip.theartofstockings.palette").withStyle(ChatFormatting.AQUA));
@@ -80,6 +94,7 @@ public final class StockingsItem extends Item implements Equipable {
         if (style == Style.CUSTOM) lines.add(Component.translatable("tooltip.theartofstockings.custom").withStyle(ChatFormatting.AQUA));
         lines.add(Component.translatable("tooltip.theartofstockings.opacity",opacity(stack)).withStyle(ChatFormatting.GRAY));
         lines.add(Component.translatable("tooltip.theartofstockings.depth",depth(stack)).withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable("tooltip.theartofstockings.wear_parts").withStyle(ChatFormatting.AQUA));
         if (style == Style.BODYSTOCKING) lines.add(Component.translatable("tooltip.theartofstockings.bodystocking").withStyle(ChatFormatting.GRAY));
         lines.add(Component.translatable("tooltip.theartofstockings.charm").withStyle(ChatFormatting.LIGHT_PURPLE));
         lines.add(Component.translatable("tooltip.theartofstockings.exclusive").withStyle(ChatFormatting.DARK_PURPLE));
